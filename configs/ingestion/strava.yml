@@ -1,5 +1,5 @@
 base_strava: &base_strava
-  is_active: true
+  is_active: false # Strava api needs subscription
   handler: strava
   id_config_col: id
   watermark_col: start_date
