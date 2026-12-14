@@ -1,10 +1,12 @@
 import json
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, is_dataclass
 from enum import Enum
+from itertools import batched
 from pathlib import Path
 from typing import Any
 
 import click
+import pandas as pd
 
 from src.handlers.sqlite import SQLiteHandler
 from src.ingestion.ingestion_map import get_handler_class
@@ -14,6 +16,8 @@ from src.utils.log_util import get_logger
 from src.utils.path_variables import PATH_INGESTION_CONFIG
 
 log = get_logger(Path(__file__).stem)
+
+BATCH_SIZE = 1000
 
 
 def _apply_overrides(
@@ -93,11 +97,13 @@ class BaseIngestion:
         # self.extract_method = self.extract_method or "run"
 
 
-def insert_data_to_db(job: BaseIngestion, data) -> None:
-    sqlite_handler = SQLiteHandler(f'./data/{job.database}')
-    if job.publish_mode == PublishMode.TRUNCATE.value:
-        sqlite_handler.truncate_table(job.table)
+def _to_row(item: Any) -> Any:
+    return asdict(item) if is_dataclass(item) else item
 
+
+def _write_batch(
+    sqlite_handler: SQLiteHandler, job: BaseIngestion, data: Any
+) -> None:
     if job.publish_mode == PublishMode.UPSERT.value:
         sqlite_handler.upsert_data(
             table_name=job.table,
@@ -108,14 +114,32 @@ def insert_data_to_db(job: BaseIngestion, data) -> None:
         job.extract_mode == ExtractMode.HIST.value
         or job.publish_mode == PublishMode.APPEND.value
     ):
-        sqlite_handler.insert_data(
-            table_name=job.table,
-            data=data,
-        )
+        sqlite_handler.insert_data(table_name=job.table, data=data)
     else:
         raise ValueError(
             f'Unsupported publish mode: {job.publish_mode} and extract mode: {job.extract_mode} combination.'
         )
+
+
+def insert_data_to_db(job: BaseIngestion, data: Any) -> int:
+    """Publish extracted data and return the number of records written.
+
+    Lists and DataFrames are written in one go; any other iterable (e.g. a
+    generator) is consumed lazily and written in batches of BATCH_SIZE.
+    """
+    sqlite_handler = SQLiteHandler(f'./data/{job.database}')
+    if job.publish_mode == PublishMode.TRUNCATE.value:
+        sqlite_handler.truncate_table(job.table)
+
+    if data is None or isinstance(data, list | pd.DataFrame):
+        _write_batch(sqlite_handler, job, data)
+        return len(data) if data is not None else 0
+
+    records_count = 0
+    for batch in batched(map(_to_row, data), BATCH_SIZE):
+        _write_batch(sqlite_handler, job, list(batch))
+        records_count += len(batch)
+    return records_count
 
 
 @timeout(seconds=600)  # kill the decorated function
@@ -133,9 +157,8 @@ def run(config: dict) -> int:
     if job.last_mtime:
         job.extract_params['last_mtime'] = job.last_mtime
     data = extract_function(**job.extract_params)
-    records_count = len(data) if data else 0
     # TODO: add extra meta columns like ingestion time, soft delete flag, etc.
-    insert_data_to_db(job, data)
+    records_count = insert_data_to_db(job, data)
     log.info(
         f"Ingestion job '{job.job_name}' completed successfully. Extracted {records_count} records."
     )

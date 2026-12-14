@@ -1,6 +1,7 @@
 """Tests for src/ingestion/base_ingestion.py"""
 
 import inspect
+from dataclasses import dataclass
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -253,6 +254,47 @@ class TestInsertDataToDB:
             insert_data_to_db(job, data)
 
         mock_sqlite.insert_data.assert_called_once()
+
+    def test_iterator_is_written_in_batches(self):
+        job = self._make_job(PublishMode.UPSERT.value)
+        mock_sqlite = MagicMock()
+        rows = ({'id': i} for i in range(5))
+
+        with (
+            patch(
+                'src.ingestion.base_ingestion.SQLiteHandler',
+                return_value=mock_sqlite,
+            ),
+            patch('src.ingestion.base_ingestion.BATCH_SIZE', 2),
+        ):
+            count = insert_data_to_db(job, rows)
+
+        assert count == 5
+        batches = [
+            c.kwargs['data'] for c in mock_sqlite.upsert_data.call_args_list
+        ]
+        assert [len(b) for b in batches] == [2, 2, 1]
+
+    def test_iterator_truncates_once_and_converts_dataclasses(self):
+        @dataclass
+        class Row:
+            id: int
+
+        job = self._make_job(
+            PublishMode.TRUNCATE.value, extract_mode=ExtractMode.HIST.value
+        )
+        mock_sqlite = MagicMock()
+
+        with patch(
+            'src.ingestion.base_ingestion.SQLiteHandler',
+            return_value=mock_sqlite,
+        ):
+            insert_data_to_db(job, iter([Row(1), Row(2)]))
+
+        mock_sqlite.truncate_table.assert_called_once_with('test_table')
+        mock_sqlite.insert_data.assert_called_once_with(
+            table_name='test_table', data=[{'id': 1}, {'id': 2}]
+        )
 
     def test_invalid_combination_raises_value_error(self):
         job = self._make_job(publish_mode='INVALID_MODE')
