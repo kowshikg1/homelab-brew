@@ -12,6 +12,11 @@ DEFAULT_DTYPE = 'TEXT'
 log = get_logger(Path(__file__).stem)
 
 
+def _to_db_value(value):
+    """Serialise a value for SQLite, keeping None as NULL."""
+    return None if value is None else to_text(value)
+
+
 class SQLiteHandler:
     def __init__(self, db_path: str = INGESTION_SQLITE_DB) -> None:
         self.db_path = db_path
@@ -111,7 +116,7 @@ class SQLiteHandler:
         placeholders = ', '.join(['?'] * len(columns))
         query = f'INSERT INTO {table_name} ({", ".join(columns)}) VALUES ({placeholders})'
         values = [
-            tuple(to_text(row.get(col)) for col in columns) for row in data
+            tuple(_to_db_value(row.get(col)) for col in columns) for row in data
         ]
 
         with self.connect as conn:
@@ -145,7 +150,7 @@ class SQLiteHandler:
             ON CONFLICT({unique_key}) DO UPDATE SET {update_placeholders}
         """
         values = [
-            tuple(to_text(row.get(col)) for col in columns) for row in data
+            tuple(_to_db_value(row.get(col)) for col in columns) for row in data
         ]
 
         with self.connect as conn:

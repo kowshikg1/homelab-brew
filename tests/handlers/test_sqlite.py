@@ -284,3 +284,24 @@ class TestUpsertData:
         df = pd.DataFrame({'id': [1, 2], 'val': ['a', 'b']})
         db.upsert_data('upsert_df', df, unique_key='id')
         assert db.execute_query('SELECT COUNT(*) FROM upsert_df')[0][0] == 2
+
+
+class TestNullHandling:
+    def test_none_is_stored_as_null_and_passes_check_constraints(
+        self, tmp_path
+    ):
+        handler = SQLiteHandler(str(tmp_path / 'test.db'))
+        handler.execute_query(
+            'CREATE TABLE t (id TEXT PRIMARY KEY, status INTEGER CHECK(status IN (0, 1)), n INTEGER)'
+        )
+
+        handler.insert_data('t', [{'id': 'a', 'status': None, 'n': None}])
+        handler.upsert_data('t', [{'id': 'a', 'status': 1, 'n': 5}], 'id')
+
+        assert handler.execute_query(
+            'SELECT status, typeof(status), n FROM t'
+        ) == [(1, 'integer', 5)]
+        handler.insert_data('t', [{'id': 'b', 'status': None, 'n': None}])
+        assert handler.execute_query(
+            "SELECT status, n FROM t WHERE id = 'b'"
+        ) == [(None, None)]
