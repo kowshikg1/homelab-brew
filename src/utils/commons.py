@@ -2,8 +2,8 @@ import hashlib
 import json
 import subprocess
 from collections import deque
-from collections.abc import Generator
-from datetime import UTC, datetime
+from collections.abc import Generator, Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 
@@ -51,6 +51,25 @@ def current_timestamp(tz=UTC, precision: str = 's') -> int:
     if precision == 'us':
         return int(ts * 1_000_000)
     raise ValueError("precision must be one of: 's', 'ms', 'us'")
+
+
+def as_utc(value: datetime) -> datetime:
+    """Return ``value`` in UTC, treating naive datetimes as already UTC."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def date_windows(
+    start: datetime, end: datetime, days: int
+) -> Iterator[tuple[datetime, datetime]]:
+    """Split ``[start, end)`` into consecutive chunks of at most ``days``."""
+    span = timedelta(days=days)
+    cursor = start
+    while cursor < end:
+        stop = min(cursor + span, end)
+        yield cursor, stop
+        cursor = stop
 
 
 def get_git_head(short: bool = False) -> str | None:

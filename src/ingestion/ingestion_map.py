@@ -1,12 +1,14 @@
 # Contains the mapping of ingestion names to their corresponding handler classes.
 # This is used by the ingestion manager to dynamically load
 # and execute the appropriate handler based on the configuration.
+from src.handlers.google_health import GoogleHealthClient
 from src.handlers.sqlite import SQLiteHandler
 from src.handlers.strava import Strava
 from src.handlers.system_stats import SystemStats
 from src.handlers.youtube import Youtube
 
 INGESTION_MAP = {
+    'google_health': GoogleHealthClient,
     'strava': Strava,
     'sqlite': SQLiteHandler,
     'system_stats': SystemStats,

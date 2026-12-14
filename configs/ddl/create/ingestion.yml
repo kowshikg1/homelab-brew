@@ -42,3 +42,35 @@
       - params TEXT NOT NULL
       - commit_hash TEXT
       - created_at TEXT DEFAULT CURRENT_TIMESTAMP
+
+- method: CREATE
+  params:
+    database: ingestion
+    table_name: google_health_activities
+    columns: &google_health_columns
+      - id TEXT PRIMARY KEY
+      - data_type TEXT
+      - record_type TEXT
+      - source TEXT
+      - timestamp TEXT
+      - resource_name TEXT
+      - fetched_at TEXT
+      - payload TEXT
+
+- method: CREATE
+  params:
+    database: ingestion
+    table_name: google_health_daily_stats
+    columns: *google_health_columns
+
+- method: CREATE
+  params:
+    database: ingestion
+    table_name: google_health_sleep
+    columns: *google_health_columns
+
+- method: CREATE
+  params:
+    database: ingestion
+    table_name: google_health_activity_metrics
+    columns: *google_health_columns

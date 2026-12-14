@@ -1,0 +1,59 @@
+base_google_health: &base_google_health
+  is_active: true
+  handler: google_health
+  extract_method: get_records
+  extract_mode: INCR
+  publish_mode: UPSERT
+  id_config_col: id
+  watermark_col: timestamp
+
+RAW_GOOGLE_HEALTH_ACTIVITIES:
+  <<: *base_google_health
+  description: Ingestion job for google health exercise sessions
+  extract_params:
+    data_types:
+      - exercise
+    prefer: reconcile # one de-duplicated stream across devices
+  schedule: 0 2 * * *
+  table: google_health_activities
+
+RAW_GOOGLE_HEALTH_DAILY_STATS:
+  <<: *base_google_health
+  description: Ingestion job for google health daily stats and vitals
+  extract_params:
+    data_types:
+      - daily-resting-heart-rate
+      - daily-heart-rate-variability
+      - daily-oxygen-saturation
+      - daily-respiratory-rate
+      - daily-sleep-temperature-derivations
+      - daily-vo2-max
+      - steps
+      - distance
+      - floors
+      - active-zone-minutes
+      - total-calories
+    prefer: dailyRollUp # types without a daily rollup fall back to list
+  schedule: 5 2 * * *
+  table: google_health_daily_stats
+
+RAW_GOOGLE_HEALTH_SLEEP:
+  <<: *base_google_health
+  description: Ingestion job for google health sleep sessions
+  extract_params:
+    data_types:
+      - sleep
+    prefer: reconcile
+  schedule: 10 2 * * *
+  table: google_health_sleep
+
+RAW_GOOGLE_HEALTH_ACTIVITY_METRICS:
+  <<: *base_google_health
+  description: Ingestion job for google health active minutes and run vo2 max
+  extract_params:
+    data_types:
+      - active-minutes
+      - run-vo2-max
+    prefer: dailyRollUp
+  schedule: 15 3 * * *
+  table: google_health_activity_metrics

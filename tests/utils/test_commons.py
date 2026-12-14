@@ -5,7 +5,9 @@ from datetime import UTC, datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 
 from src.utils.commons import (
+    as_utc,
     current_timestamp,
+    date_windows,
     get_git_head,
     hash_object,
     resize_list_iter,
@@ -291,3 +293,28 @@ class TestResizeListIter:
         data = iter([[1, 2, 3]])
         with pytest.raises(ValueError, match='size must be a positive integer'):
             list(resize_list_iter(data, 0))
+
+
+class TestAsUtc:
+    def test_naive_is_treated_as_utc(self):
+        assert as_utc(datetime(2024, 1, 1)) == datetime(2024, 1, 1, tzinfo=UTC)
+
+    def test_aware_is_converted(self):
+        ist = timezone(timedelta(hours=5, minutes=30))
+        value = datetime(2024, 1, 1, 5, 30, tzinfo=ist)
+        assert as_utc(value) == datetime(2024, 1, 1, tzinfo=UTC)
+
+
+class TestDateWindows:
+    def test_splits_range_into_chunks(self):
+        start = datetime(2024, 1, 1)
+        end = datetime(2024, 1, 6)
+        assert list(date_windows(start, end, 2)) == [
+            (datetime(2024, 1, 1), datetime(2024, 1, 3)),
+            (datetime(2024, 1, 3), datetime(2024, 1, 5)),
+            (datetime(2024, 1, 5), datetime(2024, 1, 6)),
+        ]
+
+    def test_empty_when_start_not_before_end(self):
+        now = datetime(2024, 1, 1)
+        assert list(date_windows(now, now, 1)) == []
