@@ -24,8 +24,6 @@ def compile_ingestion():
                 compiled_job = dict(job_config)
                 compiled_job['config_file'] = config_file.as_posix()
                 compiled_configs[job_name] = compiled_job
-            else:
-                compiled_configs[job_name] = None
     save_json(compiled_configs, PATH_INGESTION_CONFIG)
 
 

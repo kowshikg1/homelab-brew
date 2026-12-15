@@ -53,7 +53,7 @@ class TestCompileIngestion:
             (ingestion_dir / 'job1.yml').as_posix(),
         }
 
-    def test_inactive_job_stored_as_none(self, tmp_path):
+    def test_inactive_job_are_not_stored(self, tmp_path):
         ingestion_dir = tmp_path / 'ingestion'
         _write_yaml(
             ingestion_dir / 'job1.yml',
@@ -74,10 +74,10 @@ class TestCompileIngestion:
             compile_ingestion()
 
         result = json.loads(output_path.read_text())
-        assert result['inactive_job'] is None
+        assert 'inactive_job' not in result
 
     def test_job_without_is_active_field_treated_as_inactive(self, tmp_path):
-        """is_active defaults to falsy (None/not present) → stored as None."""
+        """is_active defaults to falsy (None/not present) → not stored."""
         ingestion_dir = tmp_path / 'ingestion'
         _write_yaml(
             ingestion_dir / 'job1.yml',
@@ -98,7 +98,7 @@ class TestCompileIngestion:
             compile_ingestion()
 
         result = json.loads(output_path.read_text())
-        assert result['no_active_key'] is None
+        assert 'no_active_key' not in result
 
     def test_duplicate_job_name_raises_value_error(self, tmp_path):
         ingestion_dir = tmp_path / 'ingestion'
